@@ -1,0 +1,1280 @@
+# FarmTrust AI - Complete Multilingual & Voice Implementation Prompt
+
+## Project Overview
+You are implementing a multilingual (English, Hindi, Bengali) voice-enabled agricultural disease detection system called FarmTrust AI. This system uses AI for disease detection, treatment recommendations, and farmer assistance through chat and voice interfaces.
+
+## Core Architecture: Hybrid Static + Dynamic Translation
+
+### Philosophy
+- **Static Translation**: Fixed UI elements (buttons, menus, disease names) for speed and consistency
+- **AI Dynamic Translation**: Complex content (treatment plans, chat advice) for natural, human-like interaction
+
+---
+
+## Implementation Plan - 3 Phases
+
+### PHASE 1: Backend Logic (The Brain)
+
+#### 1.1 Model Selection & Configuration
+
+**Primary Model Recommendation**: Use `qwen3-coder:480b` (preferred) or `kimi-k2.5` for better Hindi/Bengali support
+**Alternative**: `gpt-oss:120b` (good general model)
+
+**Rationale for Qwen3**:
+- Better trained on Indic languages (Hindi, Bengali)
+- Superior understanding of agricultural terminology in Indian context
+- More natural translation with proper term handling (e.g., "कवकनाशी (fungicide)")
+
+**Test both models** with these prompts:
+```
+Hindi: "टमाटर की बीमारी का आसान इलाज बताएं"
+Bengali: "টমেটো রোগের সহজ চিকিৎসা বলুন"
+```
+
+#### 1.2 Backend API Endpoints
+
+**Update `/predict` endpoint**:
+
+```python
+@app.post("/predict")
+async def predict(file: UploadFile, language: str = "en"):
+    """
+    Disease detection with multilingual treatment recommendations
+    
+    Args:
+        file: Uploaded plant image
+        language: Target language code (en, hi, bn)
+    
+    Returns:
+        - disease: Detected disease class key
+        - disease_localized: Localized disease name (from frontend mapping)
+        - treatment: AI-generated natural language treatment advice
+        - confidence: Detection confidence score
+    """
+    
+    # 1. Get disease prediction from ML model
+    disease_key, confidence = detect_disease(file)
+    
+    # 2. Fetch English treatment data (single source of truth)
+    treatment_data = get_treatment_from_db(disease_key)
+    
+    # 3. Create structured RAG context for AI translation
+    context = f"""
+You are FarmTrust AI, helping Indian farmers in {get_language_name(language)}.
+
+Disease Detected: {disease_key}
+
+Verified Medical Database Information (English source):
+- Symptoms: {treatment_data['symptoms']}
+- Treatment Options: {treatment_data['treatments']}
+- Prevention Methods: {treatment_data['prevention']}
+- Estimated Cost: ₹{treatment_data['cost']}
+- Timeline: {treatment_data['timeline']}
+
+Instructions for Response:
+1. Explain this information in {get_language_name(language)} using natural, conversational language
+2. DO NOT translate word-for-word - adapt for cultural context
+3. Use simple, farmer-friendly vocabulary
+4. For technical terms, use format: "local_term (English_term)"
+5. Mention all costs in Indian Rupees (₹)
+6. Be encouraging, practical, and empathetic
+7. Structure advice as: immediate actions, ongoing treatment, prevention
+8. If speaking to a farmer via voice, make it sound natural for conversation
+
+Provide the complete treatment advice now:
+"""
+    
+    # 4. Get AI-generated natural language response
+    response = llm.invoke(context)
+    
+    return {
+        "disease": disease_key,
+        "disease_localized": get_disease_name(disease_key, language),
+        "treatment": response,
+        "confidence": confidence,
+        "database_version": "new_treatment.json",
+        "language": language
+    }
+```
+
+**Update `/chat` endpoint**:
+
+```python
+@app.post("/chat")
+async def chat(message: str, language: str = "en", conversation_history: list = []):
+    """
+    Multilingual chat assistant for farmers
+    
+    Args:
+        message: User's question
+        language: Target language code
+        conversation_history: Previous conversation for context
+    
+    Returns:
+        AI response in requested language
+    """
+    
+    # System prompt with language enforcement
+    system_prompt = f"""
+You are FarmTrust AI, an agricultural assistant helping farmers in India.
+
+CRITICAL RULES:
+1. The user is speaking {get_language_name(language)} - respond ONLY in {get_language_name(language)}
+2. Never switch languages mid-conversation
+3. For technical English terms (chemical names, scientific terms), use format: "local_term (English)"
+4. Use simple vocabulary suitable for rural farmers
+5. Be encouraging, practical, and culturally aware
+6. Provide actionable advice with cost estimates in ₹
+7. Reference local Indian agricultural practices
+8. If uncertain, suggest consulting local agricultural extension officer
+
+Your knowledge base includes:
+- 38 plant disease classes with treatments
+- General agricultural best practices
+- Seasonal farming advice
+- Pest management
+- Weather-based recommendations
+"""
+    
+    # Build conversation context
+    messages = [
+        {"role": "system", "content": system_prompt}
+    ]
+    
+    # Add conversation history
+    for msg in conversation_history:
+        messages.append(msg)
+    
+    # Add current user message
+    messages.append({"role": "user", "content": message})
+    
+    # Get response
+    response = llm.invoke(messages)
+    
+    return {
+        "response": response,
+        "language": language,
+        "timestamp": datetime.now().isoformat()
+    }
+```
+
+**Add offline fallback responses**:
+
+```python
+OFFLINE_RESPONSES = {
+    "en": {
+        "network_error": "Please check your internet connection and try again.",
+        "weather_error": "Unable to fetch weather data. Please try again later.",
+        "general_error": "An error occurred. Please try again."
+    },
+    "hi": {
+        "network_error": "कृपया अपना इंटरनेट कनेक्शन जांचें और पुनः प्रयास करें।",
+        "weather_error": "मौसम की जानकारी प्राप्त नहीं हो सकी। कृपया बाद में पुनः प्रयास करें।",
+        "general_error": "एक त्रुटि हुई। कृपया पुनः प्रयास करें।"
+    },
+    "bn": {
+        "network_error": "অনুগ্রহ করে আপনার ইন্টারনেট সংযোগ পরীক্ষা করুন এবং আবার চেষ্টা করুন।",
+        "weather_error": "আবহাওয়ার তথ্য পাওয়া যাচ্ছে না। অনুগ্রহ করে পরে আবার চেষ্টা করুন।",
+        "general_error": "একটি ত্রুটি ঘটেছে। অনুগ্রহ করে আবার চেষ্টা করুন।"
+    }
+}
+```
+
+#### 1.3 Helper Functions
+
+```python
+def get_language_name(code: str) -> str:
+    """Convert language code to full name"""
+    mapping = {
+        "en": "English",
+        "hi": "Hindi (हिन्दी)",
+        "bn": "Bengali (বাংলা)"
+    }
+    return mapping.get(code, "English")
+
+def get_disease_name(disease_key: str, language: str) -> str:
+    """
+    Note: This returns the key - actual translation happens in frontend
+    Frontend will map this to localized name from static dictionary
+    """
+    return disease_key
+
+def get_treatment_from_db(disease_key: str) -> dict:
+    """
+    Fetch treatment data from new_treatment.json (English source of truth)
+    """
+    # Load from database
+    # Return structured treatment data
+    pass
+```
+
+---
+
+### PHASE 2: Frontend Localization (The Shell)
+
+#### 2.1 Disease Names - Static Frontend Mapping
+
+**Create `src/locales/diseases.ts`**:
+
+```typescript
+/**
+ * Static disease name translations for all 38 model classes
+ * Benefits:
+ * - Zero latency (no API call needed)
+ * - 100% consistent terminology
+ * - Works offline
+ * - TypeScript autocomplete support
+ */
+
+export interface DiseaseTranslation {
+  en: string;
+  hi: string;
+  bn: string;
+  scientific: string;
+  common?: string;
+}
+
+export const DISEASE_NAMES: Record<string, DiseaseTranslation> = {
+  // TOMATO DISEASES (10 classes)
+  'tomato_early_blight': {
+    en: 'Tomato Early Blight',
+    hi: 'टमाटर का अगेती झुलसा',
+    bn: 'টমেটোর আগাম ধসা রোগ',
+    scientific: 'Alternaria solani',
+  },
+  'tomato_late_blight': {
+    en: 'Tomato Late Blight',
+    hi: 'टमाटर का पछेती झुलसा',
+    bn: 'টমেটোর দেরী ধসা রোগ',
+    scientific: 'Phytophthora infestans',
+  },
+  'tomato_leaf_mold': {
+    en: 'Tomato Leaf Mold',
+    hi: 'टमाटर का पत्ती फफूंदी',
+    bn: 'টমেটোর পাতা ছাতা',
+    scientific: 'Passalora fulva',
+  },
+  'tomato_septoria_leaf_spot': {
+    en: 'Tomato Septoria Leaf Spot',
+    hi: 'टमाटर का सेप्टोरिया पत्ती धब्बा',
+    bn: 'টমেটোর সেপ্টোরিয়া পাতা দাগ',
+    scientific: 'Septoria lycopersici',
+  },
+  'tomato_spider_mites': {
+    en: 'Tomato Spider Mites',
+    hi: 'टमाटर में मकड़ी के कीट',
+    bn: 'টমেটোতে মাকড়সা মাইট',
+    scientific: 'Tetranychus urticae',
+  },
+  'tomato_target_spot': {
+    en: 'Tomato Target Spot',
+    hi: 'टमाटर का लक्ष्य धब्बा',
+    bn: 'টমেটোর লক্ষ্য দাগ',
+    scientific: 'Corynespora cassiicola',
+  },
+  'tomato_yellow_leaf_curl_virus': {
+    en: 'Tomato Yellow Leaf Curl Virus',
+    hi: 'टमाटर का पीला पत्ती मोड़ वायरस',
+    bn: 'টমেটোর হলুদ পাতা কোঁকড়া ভাইরাস',
+    scientific: 'Begomovirus',
+  },
+  'tomato_mosaic_virus': {
+    en: 'Tomato Mosaic Virus',
+    hi: 'टमाटर मोज़ेक वायरस',
+    bn: 'টমেটো মোজাইক ভাইরাস',
+    scientific: 'Tobamovirus',
+  },
+  'tomato_bacterial_spot': {
+    en: 'Tomato Bacterial Spot',
+    hi: 'टमाटर का जीवाणु धब्बा',
+    bn: 'টমেটোর ব্যাকটেরিয়া দাগ',
+    scientific: 'Xanthomonas spp.',
+  },
+  'tomato_healthy': {
+    en: 'Healthy Tomato',
+    hi: 'स्वस्थ टमाटर',
+    bn: 'সুস্থ টমেটো',
+    scientific: 'No disease detected',
+  },
+
+  // POTATO DISEASES (3 classes)
+  'potato_early_blight': {
+    en: 'Potato Early Blight',
+    hi: 'आलू का अगेती झुलसा',
+    bn: 'আলুর আগাম ধসা রোগ',
+    scientific: 'Alternaria solani',
+  },
+  'potato_late_blight': {
+    en: 'Potato Late Blight',
+    hi: 'आलू का पछेती झुलसा',
+    bn: 'আলুর দেরী ধসা রোগ',
+    scientific: 'Phytophthora infestans',
+  },
+  'potato_healthy': {
+    en: 'Healthy Potato',
+    hi: 'स्वस्थ आलू',
+    bn: 'সুস্থ আলু',
+    scientific: 'No disease detected',
+  },
+
+  // PEPPER DISEASES (2 classes)
+  'pepper_bacterial_spot': {
+    en: 'Pepper Bacterial Spot',
+    hi: 'मिर्च का जीवाणु धब्बा',
+    bn: 'মরিচের ব্যাকটেরিয়া দাগ',
+    scientific: 'Xanthomonas spp.',
+  },
+  'pepper_healthy': {
+    en: 'Healthy Pepper',
+    hi: 'स्वस्थ मिर्च',
+    bn: 'সুস্থ মরিচ',
+    scientific: 'No disease detected',
+  },
+
+  // CORN DISEASES (4 classes)
+  'corn_cercospora_leaf_spot': {
+    en: 'Corn Cercospora Leaf Spot (Gray Leaf Spot)',
+    hi: 'मकई का सर्कोस्पोरा पत्ती धब्बा',
+    bn: 'ভুট্টার সার্কোস্পোরা পাতা দাগ',
+    scientific: 'Cercospora zeae-maydis',
+  },
+  'corn_common_rust': {
+    en: 'Corn Common Rust',
+    hi: 'मकई का सामान्य रतुआ',
+    bn: 'ভুট্টার সাধারণ মরিচা',
+    scientific: 'Puccinia sorghi',
+  },
+  'corn_northern_leaf_blight': {
+    en: 'Corn Northern Leaf Blight',
+    hi: 'मकई का उत्तरी पत्ती झुलसा',
+    bn: 'ভুট্টার উত্তর পাতা ধসা',
+    scientific: 'Exserohilum turcicum',
+  },
+  'corn_healthy': {
+    en: 'Healthy Corn',
+    hi: 'स्वस्थ मकई',
+    bn: 'সুস্থ ভুট্টা',
+    scientific: 'No disease detected',
+  },
+
+  // GRAPE DISEASES (4 classes)
+  'grape_black_rot': {
+    en: 'Grape Black Rot',
+    hi: 'अंगूर का काला सड़न',
+    bn: 'আঙুরের কালো পচা',
+    scientific: 'Guignardia bidwellii',
+  },
+  'grape_esca': {
+    en: 'Grape Esca (Black Measles)',
+    hi: 'अंगूर एस्का (काला खसरा)',
+    bn: 'আঙুরের এসকা (কালো হাম)',
+    scientific: 'Multiple fungi',
+  },
+  'grape_leaf_blight': {
+    en: 'Grape Leaf Blight (Isariopsis)',
+    hi: 'अंगूर का पत्ती झुलसा',
+    bn: 'আঙুরের পাতা ধসা',
+    scientific: 'Isariopsis leafspot',
+  },
+  'grape_healthy': {
+    en: 'Healthy Grape',
+    hi: 'स्वस्थ अंगूर',
+    bn: 'সুস্থ আঙুর',
+    scientific: 'No disease detected',
+  },
+
+  // APPLE DISEASES (4 classes)
+  'apple_black_rot': {
+    en: 'Apple Black Rot',
+    hi: 'सेब का काला सड़न',
+    bn: 'আপেলের কালো পচা',
+    scientific: 'Botryosphaeria obtusa',
+  },
+  'apple_cedar_rust': {
+    en: 'Apple Cedar Rust',
+    hi: 'सेब देवदार रतुआ',
+    bn: 'আপেল সিডার মরিচা',
+    scientific: 'Gymnosporangium juniperi-virginianae',
+  },
+  'apple_scab': {
+    en: 'Apple Scab',
+    hi: 'सेब का खुरपी रोग',
+    bn: 'আপেলের স্ক্যাব রোগ',
+    scientific: 'Venturia inaequalis',
+  },
+  'apple_healthy': {
+    en: 'Healthy Apple',
+    hi: 'स्वस्थ सेब',
+    bn: 'সুস্থ আপেল',
+    scientific: 'No disease detected',
+  },
+
+  // BLUEBERRY DISEASES (1 class)
+  'blueberry_healthy': {
+    en: 'Healthy Blueberry',
+    hi: 'स्वस्थ ब्लूबेरी',
+    bn: 'সুস্থ ব্লুবেরি',
+    scientific: 'No disease detected',
+  },
+
+  // CHERRY DISEASES (2 classes)
+  'cherry_powdery_mildew': {
+    en: 'Cherry Powdery Mildew',
+    hi: 'चेरी चूर्णिल आसिता',
+    bn: 'চেরি পাউডারি মিলডিউ',
+    scientific: 'Podosphaera clandestina',
+  },
+  'cherry_healthy': {
+    en: 'Healthy Cherry',
+    hi: 'स्वस्थ चेरी',
+    bn: 'সুস্থ চেরি',
+    scientific: 'No disease detected',
+  },
+
+  // PEACH DISEASES (2 classes)
+  'peach_bacterial_spot': {
+    en: 'Peach Bacterial Spot',
+    hi: 'आड़ू का जीवाणु धब्बा',
+    bn: 'পীচের ব্যাকটেরিয়া দাগ',
+    scientific: 'Xanthomonas arboricola',
+  },
+  'peach_healthy': {
+    en: 'Healthy Peach',
+    hi: 'स्वस्थ आड़ू',
+    bn: 'সুস্থ পীচ',
+    scientific: 'No disease detected',
+  },
+
+  // STRAWBERRY DISEASES (2 classes)
+  'strawberry_leaf_scorch': {
+    en: 'Strawberry Leaf Scorch',
+    hi: 'स्ट्रॉबेरी पत्ती झुलसा',
+    bn: 'স্ট্রবেরি পাতা ঝলসানো',
+    scientific: 'Diplocarpon earlianum',
+  },
+  'strawberry_healthy': {
+    en: 'Healthy Strawberry',
+    hi: 'स्वस्थ स्ट्रॉबेरी',
+    bn: 'সুস্থ স্ট্রবেরি',
+    scientific: 'No disease detected',
+  },
+
+  // SOYBEAN DISEASES (1 class)
+  'soybean_healthy': {
+    en: 'Healthy Soybean',
+    hi: 'स्वस्थ सोयाबीन',
+    bn: 'সুস্থ সয়াবিন',
+    scientific: 'No disease detected',
+  },
+
+  // SQUASH DISEASES (1 class)
+  'squash_powdery_mildew': {
+    en: 'Squash Powdery Mildew',
+    hi: 'कद्दू चूर्णिल आसिता',
+    bn: 'স্কোয়াশ পাউডারি মিলডিউ',
+    scientific: 'Erysiphe cichoracearum',
+  },
+
+  // RASPBERRY DISEASES (1 class)
+  'raspberry_healthy': {
+    en: 'Healthy Raspberry',
+    hi: 'स्वस्थ रसभरी',
+    bn: 'সুস্থ রাস্পবেরি',
+    scientific: 'No disease detected',
+  },
+};
+
+// Helper function to get disease name by language
+export const getDiseaseName = (
+  diseaseKey: string,
+  language: 'en' | 'hi' | 'bn'
+): string => {
+  return DISEASE_NAMES[diseaseKey]?.[language] || diseaseKey;
+};
+
+// Helper to get all disease info
+export const getDiseaseInfo = (diseaseKey: string): DiseaseTranslation | null => {
+  return DISEASE_NAMES[diseaseKey] || null;
+};
+```
+
+#### 2.2 UI Localization Files
+
+**Create `src/locales/en.json`**:
+
+```json
+{
+  "app": {
+    "name": "FarmTrust AI",
+    "tagline": "Your Smart Farming Assistant"
+  },
+  "navigation": {
+    "home": "Home",
+    "scan": "Scan Plant",
+    "chat": "Ask Expert",
+    "weather": "Weather",
+    "settings": "Settings"
+  },
+  "buttons": {
+    "upload": "Upload Photo",
+    "capture": "Take Photo",
+    "analyze": "Analyze",
+    "speak": "Speak",
+    "listen": "Listen",
+    "send": "Send",
+    "retry": "Try Again",
+    "save": "Save",
+    "cancel": "Cancel"
+  },
+  "diagnosis": {
+    "title": "Disease Detection",
+    "upload_prompt": "Upload or capture a photo of the affected plant",
+    "analyzing": "Analyzing image...",
+    "confidence": "Confidence",
+    "treatment": "Treatment Recommendation",
+    "prevention": "Prevention Tips"
+  },
+  "chat": {
+    "title": "Ask FarmTrust AI",
+    "placeholder": "Ask about crops, diseases, or farming...",
+    "voice_prompt": "Tap microphone to speak",
+    "listening": "Listening..."
+  },
+  "settings": {
+    "language": "Language",
+    "voice": "Voice Assistant",
+    "notifications": "Notifications",
+    "about": "About"
+  }
+}
+```
+
+**Create `src/locales/hi.json`**:
+
+```json
+{
+  "app": {
+    "name": "FarmTrust AI",
+    "tagline": "आपका स्मार्ट खेती सहायक"
+  },
+  "navigation": {
+    "home": "होम",
+    "scan": "पौधा स्कैन करें",
+    "chat": "विशेषज्ञ से पूछें",
+    "weather": "मौसम",
+    "settings": "सेटिंग्स"
+  },
+  "buttons": {
+    "upload": "फोटो अपलोड करें",
+    "capture": "फोटो लें",
+    "analyze": "विश्लेषण करें",
+    "speak": "बोलें",
+    "listen": "सुनें",
+    "send": "भेजें",
+    "retry": "फिर से प्रयास करें",
+    "save": "सहेजें",
+    "cancel": "रद्द करें"
+  },
+  "diagnosis": {
+    "title": "रोग पहचान",
+    "upload_prompt": "प्रभावित पौधे की फोटो अपलोड या कैप्चर करें",
+    "analyzing": "तस्वीर का विश्लेषण हो रहा है...",
+    "confidence": "विश्वास",
+    "treatment": "उपचार सिफारिश",
+    "prevention": "रोकथाम युक्तियाँ"
+  },
+  "chat": {
+    "title": "FarmTrust AI से पूछें",
+    "placeholder": "फसलों, बीमारियों या खेती के बारे में पूछें...",
+    "voice_prompt": "बोलने के लिए माइक्रोफोन टैप करें",
+    "listening": "सुन रहा हूँ..."
+  },
+  "settings": {
+    "language": "भाषा",
+    "voice": "वॉयस असिस्टेंट",
+    "notifications": "सूचनाएं",
+    "about": "के बारे में"
+  }
+}
+```
+
+**Create `src/locales/bn.json`**:
+
+```json
+{
+  "app": {
+    "name": "FarmTrust AI",
+    "tagline": "আপনার স্মার্ট কৃষি সহায়ক"
+  },
+  "navigation": {
+    "home": "হোম",
+    "scan": "গাছ স্ক্যান করুন",
+    "chat": "বিশেষজ্ঞকে জিজ্ঞাসা করুন",
+    "weather": "আবহাওয়া",
+    "settings": "সেটিংস"
+  },
+  "buttons": {
+    "upload": "ফটো আপলোড করুন",
+    "capture": "ফটো তুলুন",
+    "analyze": "বিশ্লেষণ করুন",
+    "speak": "বলুন",
+    "listen": "শুনুন",
+    "send": "পাঠান",
+    "retry": "আবার চেষ্টা করুন",
+    "save": "সংরক্ষণ করুন",
+    "cancel": "বাতিল করুন"
+  },
+  "diagnosis": {
+    "title": "রোগ সনাক্তকরণ",
+    "upload_prompt": "আক্রান্ত গাছের ফটো আপলোড বা ক্যাপচার করুন",
+    "analyzing": "ছবি বিশ্লেষণ করা হচ্ছে...",
+    "confidence": "আত্মবিশ্বাস",
+    "treatment": "চিকিৎসা সুপারিশ",
+    "prevention": "প্রতিরোধ টিপস"
+  },
+  "chat": {
+    "title": "FarmTrust AI কে জিজ্ঞাসা করুন",
+    "placeholder": "ফসল, রোগ বা চাষাবাদ সম্পর্কে জিজ্ঞাসা করুন...",
+    "voice_prompt": "কথা বলতে মাইক্রোফোন ট্যাপ করুন",
+    "listening": "শুনছি..."
+  },
+  "settings": {
+    "language": "ভাষা",
+    "voice": "ভয়েস সহায়ক",
+    "notifications": "বিজ্ঞপ্তি",
+    "about": "সম্পর্কে"
+  }
+}
+```
+
+#### 2.3 Language Switcher Component
+
+**Create `src/components/LanguageSwitcher.tsx`**:
+
+```typescript
+import React from 'react';
+import { useTranslation } from 'react-i18next';
+
+interface Language {
+  code: string;
+  name: string;
+  nativeName: string;
+  flag: string;
+}
+
+const LANGUAGES: Language[] = [
+  { code: 'en', name: 'English', nativeName: 'English', flag: '🇬🇧' },
+  { code: 'hi', name: 'Hindi', nativeName: 'हिन्दी', flag: '🇮🇳' },
+  { code: 'bn', name: 'Bengali', nativeName: 'বাংলা', flag: '🇧🇩' },
+];
+
+export const LanguageSwitcher: React.FC = () => {
+  const { i18n } = useTranslation();
+  const currentLanguage = i18n.language;
+
+  const handleLanguageChange = async (languageCode: string) => {
+    await i18n.changeLanguage(languageCode);
+    
+    // Store preference
+    localStorage.setItem('farmtrust_language', languageCode);
+    
+    // Update voice recognition language if active
+    if (window.voiceRecognition) {
+      window.voiceRecognition.lang = getVoiceLangCode(languageCode);
+    }
+  };
+
+  const getVoiceLangCode = (code: string): string => {
+    const mapping: Record<string, string> = {
+      'en': 'en-IN',
+      'hi': 'hi-IN',
+      'bn': 'bn-IN',
+    };
+    return mapping[code] || 'en-IN';
+  };
+
+  return (
+    <div className="language-switcher">
+      {LANGUAGES.map((lang) => (
+        <button
+          key={lang.code}
+          onClick={() => handleLanguageChange(lang.code)}
+          className={`lang-button ${currentLanguage === lang.code ? 'active' : ''}`}
+          aria-label={`Switch to ${lang.name}`}
+        >
+          <span className="flag">{lang.flag}</span>
+          <span className="name">{lang.nativeName}</span>
+        </button>
+      ))}
+    </div>
+  );
+};
+
+function getVoiceLangCode(code: string): string {
+  const mapping: Record<string, string> = {
+    'en': 'en-IN',
+    'hi': 'hi-IN',
+    'bn': 'bn-IN',
+  };
+  return mapping[code] || 'en-IN';
+}
+```
+
+---
+
+### PHASE 3: Voice Integration (The Mouth & Ears)
+
+#### 3.1 Voice Hook Implementation
+
+**Create `src/hooks/useVoice.ts`**:
+
+```typescript
+import { useState, useCallback, useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
+
+interface UseVoiceReturn {
+  // State
+  isListening: boolean;
+  isSpeaking: boolean;
+  transcript: string;
+  error: string | null;
+  isSupported: boolean;
+  
+  // Actions
+  startListening: () => void;
+  stopListening: () => void;
+  speak: (text: string) => void;
+  stopSpeaking: () => void;
+  clearTranscript: () => void;
+}
+
+interface UseVoiceOptions {
+  onTranscript?: (text: string) => void;
+  onError?: (error: string) => void;
+  continuous?: boolean;
+  interimResults?: boolean;
+}
+
+export const useVoice = (options: UseVoiceOptions = {}): UseVoiceReturn => {
+  const { i18n } = useTranslation();
+  const [isListening, setIsListening] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [transcript, setTranscript] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  
+  const recognitionRef = useRef<any>(null);
+  const synthesisRef = useRef<SpeechSynthesisUtterance | null>(null);
+
+  // Check browser support
+  const isSupported = typeof window !== 'undefined' && 
+    ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window) &&
+    'speechSynthesis' in window;
+
+  // Language code mapping
+  const getVoiceLangCode = (code: string): string => {
+    const mapping: Record<string, string> = {
+      'en': 'en-IN',
+      'hi': 'hi-IN',
+      'bn': 'bn-IN',
+    };
+    return mapping[code] || 'en-IN';
+  };
+
+  // Initialize speech recognition
+  useEffect(() => {
+    if (!isSupported) return;
+
+    const SpeechRecognition = (window as any).SpeechRecognition || 
+                              (window as any).webkitSpeechRecognition;
+    
+    if (SpeechRecognition) {
+      const recognition = new SpeechRecognition();
+      recognition.continuous = options.continuous ?? true;
+      recognition.interimResults = options.interimResults ?? true;
+      recognition.lang = getVoiceLangCode(i18n.language);
+
+      recognition.onstart = () => {
+        setIsListening(true);
+        setError(null);
+      };
+
+      recognition.onresult = (event: any) => {
+        let finalTranscript = '';
+        let interimTranscript = '';
+
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const transcriptPiece = event.results[i][0].transcript;
+          if (event.results[i].isFinal) {
+            finalTranscript += transcriptPiece + ' ';
+          } else {
+            interimTranscript += transcriptPiece;
+          }
+        }
+
+        const currentTranscript = finalTranscript || interimTranscript;
+        setTranscript(currentTranscript);
+
+        if (finalTranscript && options.onTranscript) {
+          options.onTranscript(finalTranscript.trim());
+        }
+      };
+
+      recognition.onerror = (event: any) => {
+        const errorMessage = getErrorMessage(event.error, i18n.language);
+        setError(errorMessage);
+        setIsListening(false);
+        
+        if (options.onError) {
+          options.onError(errorMessage);
+        }
+      };
+
+      recognition.onend = () => {
+        setIsListening(false);
+      };
+
+      recognitionRef.current = recognition;
+    }
+
+    return () => {
+      if (recognitionRef.current) {
+        recognitionRef.current.abort();
+      }
+    };
+  }, [i18n.language, isSupported, options]);
+
+  // Update language when it changes
+  useEffect(() => {
+    if (recognitionRef.current) {
+      recognitionRef.current.lang = getVoiceLangCode(i18n.language);
+    }
+  }, [i18n.language]);
+
+  // Start listening
+  const startListening = useCallback(() => {
+    if (!isSupported) {
+      setError(getErrorMessage('not-supported', i18n.language));
+      return;
+    }
+
+    if (recognitionRef.current && !isListening) {
+      try {
+        recognitionRef.current.start();
+        setTranscript('');
+      } catch (err) {
+        console.error('Error starting recognition:', err);
+        setError(getErrorMessage('start-failed', i18n.language));
+      }
+    }
+  }, [isListening, isSupported, i18n.language]);
+
+  // Stop listening
+  const stopListening = useCallback(() => {
+    if (recognitionRef.current && isListening) {
+      recognitionRef.current.stop();
+    }
+  }, [isListening]);
+
+  // Clear transcript
+  const clearTranscript = useCallback(() => {
+    setTranscript('');
+  }, []);
+
+  // Speak text
+  const speak = useCallback((text: string) => {
+    if (!isSupported) {
+      setError(getErrorMessage('not-supported', i18n.language));
+      return;
+    }
+
+    // Stop any ongoing speech
+    window.speechSynthesis.cancel();
+
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = getVoiceLangCode(i18n.language);
+    utterance.rate = 0.9; // Slightly slower for clarity
+    utterance.pitch = 1.0;
+    utterance.volume = 1.0;
+
+    // Try to get a native voice for the language
+    const voices = window.speechSynthesis.getVoices();
+    const langCode = getVoiceLangCode(i18n.language);
+    const preferredVoice = voices.find(voice => 
+      voice.lang.startsWith(langCode.split('-')[0])
+    );
+    
+    if (preferredVoice) {
+      utterance.voice = preferredVoice;
+    }
+
+    utterance.onstart = () => {
+      setIsSpeaking(true);
+    };
+
+    utterance.onend = () => {
+      setIsSpeaking(false);
+    };
+
+    utterance.onerror = (event) => {
+      setIsSpeaking(false);
+      setError(getErrorMessage('speech-failed', i18n.language));
+    };
+
+    synthesisRef.current = utterance;
+    window.speechSynthesis.speak(utterance);
+  }, [isSupported, i18n.language]);
+
+  // Stop speaking
+  const stopSpeaking = useCallback(() => {
+    if (window.speechSynthesis) {
+      window.speechSynthesis.cancel();
+      setIsSpeaking(false);
+    }
+  }, []);
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      if (recognitionRef.current) {
+        recognitionRef.current.abort();
+      }
+      if (window.speechSynthesis) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
+
+  return {
+    isListening,
+    isSpeaking,
+    transcript,
+    error,
+    isSupported,
+    startListening,
+    stopListening,
+    speak,
+    stopSpeaking,
+    clearTranscript,
+  };
+};
+
+// Error message helpers
+function getErrorMessage(errorType: string, language: string): string {
+  const messages: Record<string, Record<string, string>> = {
+    'not-supported': {
+      en: 'Voice features are not supported in this browser. Please use Chrome or Edge.',
+      hi: 'यह ब्राउज़र वॉयस सुविधाओं का समर्थन नहीं करता। कृपया Chrome या Edge का उपयोग करें।',
+      bn: 'এই ব্রাউজারে ভয়েস বৈশিষ্ট্য সমর্থিত নয়। অনুগ্রহ করে Chrome বা Edge ব্যবহার করুন।',
+    },
+    'no-speech': {
+      en: 'No speech detected. Please try again.',
+      hi: 'कोई आवाज़ नहीं मिली। कृपया पुनः प्रयास करें।',
+      bn: 'কোন বক্তৃতা সনাক্ত করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।',
+    },
+    'audio-capture': {
+      en: 'Microphone access denied. Please allow microphone permissions.',
+      hi: 'माइक्रोफोन की अनुमति अस्वीकृत। कृपया माइक्रोफोन अनुमतियाँ दें।',
+      bn: 'মাইক্রোফোন অ্যাক্সেস প্রত্যাখ্যান। অনুগ্রহ করে মাইক্রোফোন অনুমতি দিন।',
+    },
+    'network': {
+      en: 'Network error. Please check your internet connection.',
+      hi: 'नेटवर्क त्रुटि। कृपया अपना इंटरनेट कनेक्शन जांचें।',
+      bn: 'নেটওয়ার্ক ত্রুটি। অনুগ্রহ করে আপনার ইন্টারনেট সংযোগ পরীক্ষা করুন।',
+    },
+    'start-failed': {
+      en: 'Failed to start voice recognition. Please try again.',
+      hi: 'वॉयस पहचान शुरू करने में विफल। कृपया पुनः प्रयास करें।',
+      bn: 'ভয়েস রিকগনিশন শুরু করতে ব্যর্থ। অনুগ্রহ করে আবার চেষ্টা করুন।',
+    },
+    'speech-failed': {
+      en: 'Failed to play voice. Please try again.',
+      hi: 'आवाज़ चलाने में विफल। कृपया पुनः प्रयास करें।',
+      bn: 'ভয়েস চালাতে ব্যর্থ। অনুগ্রহ করে আবার চেষ্টা করুন।',
+    },
+  };
+
+  return messages[errorType]?.[language] || messages[errorType]?.['en'] || 'An error occurred';
+}
+```
+
+#### 3.2 Voice-Enabled Chat Component
+
+**Update Chat Component with Voice**:
+
+```typescript
+import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useVoice } from '../hooks/useVoice';
+
+export const VoiceChat: React.FC = () => {
+  const { t, i18n } = useTranslation();
+  const [messages, setMessages] = useState<Array<{role: string, content: string}>>([]);
+  const [inputText, setInputText] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+
+  const voice = useVoice({
+    onTranscript: (text) => {
+      setInputText(text);
+      // Auto-send after speech ends (optional)
+      handleSendMessage(text);
+    },
+    continuous: false,
+    interimResults: true,
+  });
+
+  const handleSendMessage = async (text: string) => {
+    if (!text.trim()) return;
+
+    const userMessage = { role: 'user', content: text };
+    setMessages(prev => [...prev, userMessage]);
+    setInputText('');
+    setIsLoading(true);
+
+    try {
+      const response = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: text,
+          language: i18n.language,
+          conversation_history: messages,
+        }),
+      });
+
+      const data = await response.json();
+      const aiMessage = { role: 'assistant', content: data.response };
+      setMessages(prev => [...prev, aiMessage]);
+
+      // Auto-speak AI response
+      voice.speak(data.response);
+    } catch (error) {
+      console.error('Chat error:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="voice-chat">
+      {/* Voice not supported fallback */}
+      {!voice.isSupported && (
+        <div className="warning">
+          {t('chat.voice_not_supported')}
+        </div>
+      )}
+
+      {/* Messages */}
+      <div className="messages">
+        {messages.map((msg, idx) => (
+          <div key={idx} className={`message ${msg.role}`}>
+            <p>{msg.content}</p>
+            {msg.role === 'assistant' && (
+              <button onClick={() => voice.speak(msg.content)}>
+                🔊 {t('buttons.listen')}
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+
+      {/* Voice transcript preview */}
+      {voice.isListening && voice.transcript && (
+        <div className="transcript-preview">
+          {voice.transcript}
+        </div>
+      )}
+
+      {/* Input area */}
+      <div className="input-area">
+        <input
+          type="text"
+          value={inputText}
+          onChange={(e) => setInputText(e.target.value)}
+          onKeyPress={(e) => e.key === 'Enter' && handleSendMessage(inputText)}
+          placeholder={t('chat.placeholder')}
+        />
+
+        {/* Voice controls */}
+        <button
+          onClick={voice.isListening ? voice.stopListening : voice.startListening}
+          className={`voice-btn ${voice.isListening ? 'listening' : ''}`}
+          disabled={!voice.isSupported}
+        >
+          {voice.isListening ? '🔴' : '🎤'}
+        </button>
+
+        <button
+          onClick={() => handleSendMessage(inputText)}
+          disabled={!inputText.trim() || isLoading}
+        >
+          {t('buttons.send')}
+        </button>
+      </div>
+
+      {/* Error display */}
+      {voice.error && (
+        <div className="error">{voice.error}</div>
+      )}
+    </div>
+  );
+};
+```
+
+---
+
+## Critical Implementation Notes
+
+### 1. Database Structure
+Keep `new_treatment.json` in **English only** as the single source of truth:
+```json
+{
+  "tomato_early_blight": {
+    "symptoms": "Dark brown spots with concentric rings on leaves...",
+    "treatments": [
+      {
+        "name": "Fungicide spray (Mancozeb)",
+        "cost_inr": 250,
+        "frequency": "Every 7-10 days"
+      }
+    ],
+    "prevention": "Crop rotation, proper spacing, drip irrigation...",
+    "timeline": "2-3 weeks for full recovery"
+  }
+}
+```
+
+### 2. Model Testing Protocol
+Test both models with realistic farmer queries:
+
+**Test Queries**:
+```python
+test_cases = [
+    {
+        "language": "hi",
+        "query": "टमाटर की पत्तियों पर भूरे धब्बे हैं, क्या करूँ?",
+        "expected": "Natural Hindi response with treatment steps"
+    },
+    {
+        "language": "bn",
+        "query": "আলুর পাতায় কালো দাগ দেখা যাচ্ছে, কী করব?",
+        "expected": "Natural Bengali response with cost in ₹"
+    },
+    {
+        "language": "en",
+        "query": "How to prevent late blight in potatoes?",
+        "expected": "Practical prevention advice"
+    }
+]
+```
+
+### 3. Response Quality Criteria
+AI responses must:
+- Use natural conversational language (not robotic translation)
+- Include costs in Indian Rupees (₹)
+- Format technical terms as: "local_term (English)"
+- Be encouraging and practical
+- Reference local Indian agricultural practices
+- Be suitable for voice conversation (short sentences, clear structure)
+
+### 4. Performance Optimization
+```python
+# Add response caching for common queries
+from functools import lru_cache
+
+@lru_cache(maxsize=100)
+def get_cached_treatment(disease_key: str, language: str) -> str:
+    """Cache AI-translated treatments for 24 hours"""
+    # Implementation
+    pass
+```
+
+### 5. Voice Browser Compatibility
+- **Supported**: Chrome, Edge, Safari (iOS)
+- **Partial**: Firefox (text-to-speech only)
+- **Not supported**: Older browsers
+
+**Fallback strategy**: Always provide text input as alternative
+
+---
+
+## Expected Deliverables
+
+### Phase 1 (Backend) - Week 1-2:
+- ✅ Backend with language parameter support
+- ✅ Model comparison test results (qwen3 vs gpt-oss)
+- ✅ RAG context builder
+- ✅ Error handling and offline fallbacks
+
+### Phase 2 (Frontend) - Week 2-3:
+- ✅ All 38 disease names translated (diseases.ts)
+- ✅ UI localization files (en, hi, bn)
+- ✅ Language switcher component
+- ✅ i18next configuration
+
+### Phase 3 (Voice) - Week 4:
+- ✅ useVoice hook with full features
+- ✅ Voice-enabled chat component
+- ✅ Voice-enabled diagnosis results
+- ✅ Browser compatibility testing
+
+---
+
+## Success Metrics
+
+1. **Translation Quality**: AI responses sound natural, not robotic
+2. **Performance**: Disease name lookup < 50ms, treatment < 2s
+3. **Voice Accuracy**: >85% speech recognition accuracy for clear audio
+4. **User Experience**: Seamless language switching without app reload
+5. **Offline Resilience**: Critical errors handled with localized messages
+
+---
+
+## Final Implementation Checklist
+
+### Backend:
+- [ ] Install and configure LLM model (qwen3-coder or gpt-oss)
+- [ ] Update /predict endpoint with language parameter
+- [ ] Update /chat endpoint with language-aware prompts
+- [ ] Add offline fallback responses
+- [ ] Implement response caching
+- [ ] Test all 38 disease classes in 3 languages
+
+### Frontend:
+- [ ] Create diseases.ts with all 38 classes
+- [ ] Create UI localization files (en.json, hi.json, bn.json)
+- [ ] Implement LanguageSwitcher component
+- [ ] Configure i18next
+- [ ] Update all UI components to use translations
+- [ ] Test language switching
+
+### Voice:
+- [ ] Create useVoice hook
+- [ ] Add voice controls to chat
+- [ ] Add voice controls to diagnosis
+- [ ] Implement browser compatibility checks
+- [ ] Add error handling for voice features
+- [ ] Test in all supported browsers
+
+### Testing:
+- [ ] Test model comparison (qwen3 vs gpt-oss)
+- [ ] Test translation quality for all languages
+- [ ] Test voice recognition accuracy
+- [ ] Test voice synthesis in all languages
+- [ ] Test offline fallbacks
+- [ ] Performance testing (load times, response times)
+
+---
+
+## Questions to Address Before Starting:
+
+1. **Which LLM model do you have access to?** (qwen3-coder:480b, gpt-oss:120b, or kimi-k2.5?)
+2. **Do you have the complete `new_treatment.json` database ready?**
+3. **What's your deployment environment?** (Cloud provider, server specs)
+4. **Do you need progressive web app (PWA) support for offline functionality?**
+5. **Any specific voice requirements?** (Male/female voices, specific accents)
+
+Once you answer these, we can begin implementation immediately!
+
+---
+
+**This prompt is ready to use with Gemini CLI. The plan combines static efficiency with AI flexibility for a production-ready multilingual agricultural assistant.**

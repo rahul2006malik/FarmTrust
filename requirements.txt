@@ -1,0 +1,17 @@
+fastapi
+uvicorn
+sqlalchemy
+torch
+torchvision
+pillow
+python-dotenv
+langchain-ollama
+langchain-core
+httpx
+pydantic
+numpy
+matplotlib
+seaborn
+scikit-learn
+tqdm
+python-multipart

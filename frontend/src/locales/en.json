@@ -1,0 +1,111 @@
+{
+  "app_name": "FarmTrust AI",
+  "app": {
+    "name": "FarmTrust AI",
+    "tagline": "Your Smart Farming Assistant"
+  },
+  "nav": {
+    "home": "Home",
+    "scan": "Scan Plant",
+    "chat": "Ask Expert",
+    "weather": "Weather",
+    "settings": "Settings",
+    "logout": "Logout"
+  },
+  "dashboard": {
+    "home": "Home",
+    "welcome": "Good Morning, Farmer!",
+    "risk_high": "⚠️ High disease risk detected today due to weather conditions. Please check your crops.",
+    "risk_low": "Conditions look good today. Great day for field scouting.",
+    "checking_weather": "Checking local weather conditions...",
+    "scout_now": "Scout & Scan Now",
+    "live_conditions": "Live Field Conditions",
+    "temperature": "Temperature",
+    "humidity": "Humidity",
+    "rain_chance": "Rain Chance",
+    "wind": "Wind",
+    "forecast_advisory": "Forecast Advisory",
+    "recent_reports": "Recent Reports",
+    "no_outbreaks": "No recent outbreaks reported!",
+    "new_diagnosis": "New Diagnosis",
+    "diagnose": "Diagnosis",
+    "map": "Live Map",
+    "history": "Insights",
+    "settings": "Settings",
+    "upload_instruction": "Upload a leaf image to detect diseases instantly.",
+    "real_time_data": "Real-time data from your farm.",
+    "farm_label": "Farm",
+    "coming_soon": "Feature coming soon...",
+    "manage_insights": "Manage your farm insights.",
+    "farm_updated": "Farm name updated",
+    "location_detected": "Location detected:",
+    "location_unavailable": "Could not detect location. Using default view."
+  },
+  "upload": {
+    "click_drag": "Click to upload or drag & drop",
+    "formats": "Supports: JPEG, PNG, WEBP",
+    "run_diagnosis": "Run Diagnosis",
+    "error_failed": "Analysis failed. Please try again."
+  },
+  "buttons": {
+    "upload": "Upload Photo",
+    "capture": "Take Photo",
+    "analyze": "Analyze",
+    "speak": "Speak",
+    "listen": "Listen",
+    "send": "Send",
+    "retry": "Try Again",
+    "save": "Save",
+    "cancel": "Cancel",
+    "save_report": "Save Report"
+  },
+  "export": {
+    "pdf": "PDF Report",
+    "docx": "Word Doc",
+    "txt": "Text File",
+    "json": "JSON Data"
+  },
+  "diagnosis": {
+    "title": "Disease Detection",
+    "upload_prompt": "Upload or capture a photo of the affected plant",
+    "analyzing": "Analyzing image...",
+    "detected": "Detected:",
+    "confidence": "Confidence",
+    "treatment": "Treatment Recommendation",
+    "prevention": "Prevention Tips",
+    "community_alert": "Community Alert",
+    "summary": "Summary",
+    "action_plan": "Action Plan",
+    "shopping_list": "Shopping List",
+    "organic_option": "Organic Option",
+    "warnings_title": "Safety Warnings",
+    "loading_steps": [
+      "Optimizing Image...",
+      "Analyzing Leaf Structure...",
+      "Detecting Anomalies...",
+      "Matching Disease Patterns...",
+      "Generating Treatment Plan..."
+    ]
+  },
+  "chat": {
+    "title": "Ask FarmTrust AI",
+    "placeholder": "Ask about crops, diseases, or farming...",
+    "welcome_title": "Hello Farmer!",
+    "welcome_subtitle": "I can help you with disease treatments, weather advice, and organic farming tips.",
+    "tip_prefix": "Top Tip: Ask about",
+    "tip_suffix": "treatments!",
+    "suggest_organic": "Organic options?",
+    "suggest_chemical": "Chemical control?",
+    "suggest_prevent": "Prevent spread?",
+    "voice_prompt": "Tap microphone to speak",
+    "listening": "Listening...",
+    "voice_not_supported": "Voice features are not supported in this browser."
+  },
+  "settings": {
+    "language": "Language",
+    "voice": "Voice Assistant",
+    "notifications": "Notifications",
+    "about": "About",
+    "history_save": "Save History Across Sessions"
+  }
+}
