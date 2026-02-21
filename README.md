@@ -38,8 +38,8 @@ FarmTrust AI is a comprehensive solution for smart agriculture, providing diseas
 
 1. **Clone the repository:**
    ```bash
-   git clone https://github.com/your-username/farmtrust-ai.git
-   cd farmtrust-ai
+   git clone https://github.com/your-username/farmtrust.git
+   cd farmtrust
    ```
 
 2. **Backend Setup:**
