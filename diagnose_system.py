@@ -1,12 +1,15 @@
+import sys
 import httpx
 import asyncio
 import json
 
+if sys.stdout.encoding and sys.stdout.encoding.lower() != 'utf-8':
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+
 BASE_URL = "http://localhost:8000"
 
 async def test_predict():
-    print("
---- Testing /predict (Multi-lang) ---")
+    print("\n--- Testing /predict (Multi-lang) ---")
     url = f"{BASE_URL}/predict"
     # Create a dummy image
     from PIL import Image
@@ -35,8 +38,7 @@ async def test_predict():
         print(f"Request failed: {e}")
 
 async def test_chat():
-    print("
---- Testing /chat (Multi-lang) ---")
+    print("\n--- Testing /chat (Multi-lang) ---")
     url = f"{BASE_URL}/chat"
     payload = {
         "message": "How to treat blight?",
@@ -47,9 +49,9 @@ async def test_chat():
         async with httpx.AsyncClient(timeout=30.0) as client:
             resp = await client.post(url, json=payload)
             if resp.status_code == 200:
-                data = resp.json()
+                text_response = resp.text
                 print("Success!")
-                print(f"Bengali Response: {data.get('response')[:100]}...")
+                print(f"Chat Response: {text_response[:100]}...")
             else:
                 print(f"Error {resp.status_code}: {resp.text}")
     except Exception as e:

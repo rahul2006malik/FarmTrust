@@ -1,6 +1,10 @@
+import sys
 import random
 from datetime import datetime, timedelta
 from database import init_db, SessionLocal, ScanResult, FarmReport
+
+if sys.stdout.encoding and sys.stdout.encoding.lower() != 'utf-8':
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 
 def seed_data():
     init_db()
