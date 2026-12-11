@@ -121,9 +121,76 @@ body {
 
 
 @keyframes scan-bg {
-
   0% { background-position: 0 -100%; }
-
   100% { background-position: 0 100%; }
+}
 
+/* Radar Beacon Pulse Animations */
+@keyframes radar-pulse {
+  0% {
+    transform: scale(0.6);
+    opacity: 0.9;
+  }
+  70% {
+    transform: scale(2.2);
+    opacity: 0.2;
+  }
+  100% {
+    transform: scale(2.8);
+    opacity: 0;
+  }
+}
+
+.radar-beacon {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.radar-beacon .pulse-ring {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  animation: radar-pulse 2s cubic-bezier(0.2, 0.6, 0.35, 1) infinite;
+}
+
+.radar-beacon .pulse-ring.delay-1 {
+  animation-delay: 0.6s;
+}
+
+.radar-beacon .pulse-ring.delay-2 {
+  animation-delay: 1.2s;
+}
+
+/* Custom Leaflet Dark/Glass Popup */
+.custom-agro-popup .leaflet-popup-content-wrapper {
+  background: rgba(15, 23, 42, 0.92);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 1rem;
+  color: #f8fafc;
+  padding: 0;
+  overflow: hidden;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5);
+}
+
+.custom-agro-popup .leaflet-popup-content {
+  margin: 0;
+  line-height: 1.4;
+}
+
+.custom-agro-popup .leaflet-popup-tip {
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.custom-agro-popup .leaflet-popup-close-button {
+  color: #94a3b8 !important;
+  padding: 8px !important;
+}
+
+.custom-agro-popup .leaflet-popup-close-button:hover {
+  color: #ffffff !important;
 }

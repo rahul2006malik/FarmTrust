@@ -9,58 +9,205 @@ const api = axios.create({
   },
 });
 
+export interface FarmPlot {
+  id: string;
+  farm_name: string;
+  farmer_name: string;
+  crop: string;
+  crop_category: string;
+  growth_stage: string;
+  acreage: number;
+  soil_type: string;
+  cluster_name: string;
+  lat: number;
+  lon: number;
+  polygon?: [number, number][];
+  disease: string;
+  pathogen_type: string;
+  is_healthy: boolean;
+  is_epicenter?: boolean;
+  is_real: boolean;
+  severity: number;
+  status: 'active_outbreak' | 'under_treatment' | 'monitored' | 'healthy';
+  treatment?: string;
+  contagion_vector?: string;
+  days_ago: number;
+  timestamp: string;
+  timestamp_str?: string;
+  reported_at?: string;
+  distance_km: number;
+  threat_level: 'critical' | 'elevated' | 'monitoring' | 'safe';
+  confidence?: string;
+}
+
+export interface WindVector {
+  speed_kmh: number;
+  direction_deg: number;
+  heading_label: string;
+  spore_hazard_risk: string;
+}
+
+export interface DifferentialCandidate {
+  disease: string;
+  raw_disease: string;
+  confidence: string;
+  score: number;
+}
+
+export interface DosageGuide {
+  dose_per_liter: string;
+  dose_unit: string;
+  tank_dose_16L: string;
+  water_per_acre_liters: number;
+  tanks_per_acre: number;
+  phi_days: number;
+  rei_hours: number;
+  brands: string[];
+  organic_cost_acre: string;
+  chemical_cost_acre: string;
+  safety_equipment: string[];
+  citations: string[];
+}
+
+export interface WeatherData {
+  temp?: number;
+  humidity?: number;
+  wind?: number;
+  rain_prob?: number;
+  risk_level?: 'Low' | 'Moderate' | 'High' | string;
+  risk_message?: string;
+  error?: string;
+}
+
+export interface TreatmentPlan {
+  summary: string;
+  steps: string[];
+  ingredients: string[];
+  organic_option: string;
+  warnings: string[];
+}
+
+export interface ChatHistoryEntry {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+export interface ChatContextPayload {
+  disease?: string;
+  raw_disease?: string;
+}
+
+export interface StatsCategoryCount {
+  name: string;
+  count: number;
+}
+
+export interface SystemStats {
+  total_diseases: number;
+  unique_detected: number;
+  total_scans_performed: number;
+  total_outbreak_reports?: number;
+  avg_confidence?: string;
+  model_accuracy: string;
+  avg_processing_time: string;
+  device: string;
+  model_loaded?: boolean;
+  model_size: string;
+  category_data: StatsCategoryCount[];
+  top_diseases?: StatsCategoryCount[];
+}
+
+export interface ScanResult {
+  disease: string;
+  raw_disease: string;
+  confidence: string;
+  confidence_score?: number;
+  differential_diagnoses?: DifferentialCandidate[];
+  heatmap_image?: string;
+  dosage_guide?: DosageGuide;
+  is_reliable?: boolean;
+  quality_note?: string | null;
+  localized_treatments: Record<string, TreatmentPlan>;
+  community_alert: string;
+  location: { lat: number; lon: number };
+}
+
+export interface MapSummaryStats {
+  region_center: { lat: number; lon: number };
+  user_location: { lat: number; lon: number };
+  total_farms: number;
+  active_outbreaks: number;
+  under_treatment: number;
+  healthy_farms: number;
+  wind_vector: WindVector;
+  highest_risk_pathogen: string;
+  generated_at: string;
+}
+
 export const FarmService = {
   // Weather
-  getWeather: async (lat?: number, lon?: number) => {
-    const params = lat && lon ? { lat, lon } : {};
-    const response = await api.get('/weather', { params });
+  getWeather: async (lat?: number, lon?: number): Promise<WeatherData> => {
+    const params = lat !== undefined && lon !== undefined ? { lat, lon } : {};
+    const response = await api.get<WeatherData>('/weather', { params });
     return response.data;
   },
 
   // Map Data
-  getMapData: async (lat?: number, lon?: number, bounds?: { north: number, south: number, east: number, west: number }) => {
-    let params: any = {};
-    if (lat && lon) {
-       params = { lat, lon };
+  getMapData: async (
+    lat?: number,
+    lon?: number,
+    bounds?: { north: number; south: number; east: number; west: number }
+  ): Promise<FarmPlot[]> => {
+    let params: Record<string, number> = {};
+    if (lat !== undefined && lon !== undefined) {
+      params = { lat, lon };
     }
     if (bounds) {
-       params = { ...params, ...bounds };
+      params = { ...params, ...bounds };
     }
-    const response = await api.get('/map-data', { params });
+    const response = await api.get<FarmPlot[]>('/map-data', { params });
     return response.data;
   },
 
+  // Map Summary & Wind Stats
+  getMapStats: async (lat?: number, lon?: number): Promise<MapSummaryStats> => {
+    const params = lat !== undefined && lon !== undefined ? { lat, lon } : {};
+    const response = await api.get<MapSummaryStats>('/map-stats', { params });
+    return response.data;
+  },
+
+  // Analytics & Model Stats
+  getStats: async (): Promise<SystemStats> => {
+    const response = await api.get<{ statistics: SystemStats }>('/stats');
+    return response.data.statistics;
+  },
+
   // Diagnosis
-  predictDisease: async (file: File, lat?: number, lon?: number, lang: string = 'en') => {
+  predictDisease: async (file: File, lat?: number, lon?: number, lang: string = 'en'): Promise<ScanResult> => {
     const formData = new FormData();
     formData.append('file', file);
-    if (lat) formData.append('latitude', lat.toString());
-    if (lon) formData.append('longitude', lon.toString());
+    if (lat !== undefined) formData.append('latitude', lat.toString());
+    if (lon !== undefined) formData.append('longitude', lon.toString());
 
-    const response = await api.post(`/predict?lang=${lang}`, formData, {
+    const response = await api.post<ScanResult>(`/predict?lang=${lang}`, formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
     });
     return response.data;
   },
 
-  getTreatment: async (disease: string, lang: string) => {
-    const response = await api.get('/treatment', { params: { disease, lang } });
-    return response.data;
-  },
-
-  getTreatment: async (disease: string, lang: string) => {
-    const response = await api.get('/treatment', { params: { disease, lang } });
+  getTreatment: async (disease: string, lang: string): Promise<TreatmentPlan> => {
+    const response = await api.get<TreatmentPlan>('/treatment', { params: { disease, lang } });
     return response.data;
   },
 
   // Chat
   chatStream: async (
     message: string, 
-    history: any[], 
+    history: ChatHistoryEntry[], 
     onChunk: (chunk: string) => void,
     lang: string = 'en', 
-    weather?: any, 
-    context?: any
+    weather?: WeatherData | null, 
+    context?: ChatContextPayload
   ) => {
     const response = await fetch(`${API_URL}/chat`, {
       method: 'POST',

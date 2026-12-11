@@ -1,5 +1,5 @@
 import React from 'react';
-import { Scan, Map, LogOut, Sprout } from 'lucide-react';
+import { Scan, Map, LogOut, Sprout, Home as HomeIcon, BarChart3 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useStore } from '../store/useStore';
 import LanguageSwitcher from './LanguageSwitcher';
@@ -14,8 +14,10 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => {
   const { setStarted } = useStore();
 
   const menuItems = [
+    { id: 'home', icon: HomeIcon, label: t('dashboard.home') },
     { id: 'diagnose', icon: Scan, label: t('dashboard.diagnose') },
     { id: 'map', icon: Map, label: t('dashboard.map') },
+    { id: 'stats', icon: BarChart3, label: t('dashboard.history') },
   ];
 
   return (

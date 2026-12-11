@@ -5,10 +5,12 @@ import MapWidget from './components/MapWidget';
 import ChatWidget from './components/ChatWidget';
 import Home from './components/Home';
 import LandingPage from './components/LandingPage';
+import StatsWidget from './components/StatsWidget';
 import { useTranslation } from 'react-i18next';
 import { useStore } from './store/useStore';
 import { FarmService } from './services/api';
-import { ToastProvider, useToast } from './components/ToastProvider';
+import { ToastProvider } from './components/ToastProvider';
+import { useToast } from './hooks/useToast';
 import './i18n';
 
 // Inner component to use the toast hook
@@ -45,7 +47,7 @@ const DashboardContent = () => {
             const newAddress = `${city}, ${country}`;
             setAddress(newAddress);
             showToast(`${t('dashboard.location_detected')} ${newAddress}`, 'success');
-          } catch (e) {
+          } catch {
             setAddress("Location detected");
           }
         }, (err) => {
@@ -60,7 +62,15 @@ const DashboardContent = () => {
   }, [started, setMapData, setLocation, setAddress, location, showToast, t]);
 
   if (!started) {
-    return <LandingPage onStart={() => setStarted(true)} />;
+    return (
+      <LandingPage
+        onStart={() => setStarted(true)}
+        onViewDemo={() => {
+          setActiveTab('diagnose');
+          setStarted(true);
+        }}
+      />
+    );
   }
 
   return (
@@ -123,6 +133,7 @@ const DashboardContent = () => {
             {activeTab === 'home' && <Home setActiveTab={setActiveTab} />}
             {activeTab === 'diagnose' && <DiagnosisTool />}
             {activeTab === 'map' && <MapWidget />}
+            {activeTab === 'stats' && <StatsWidget />}
           </div>
         </div>
       </main>

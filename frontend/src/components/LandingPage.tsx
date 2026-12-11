@@ -2,9 +2,10 @@ import { Sprout, ArrowRight, ShieldCheck, Activity, Users } from 'lucide-react';
 
 interface LandingPageProps {
   onStart: () => void;
+  onViewDemo?: () => void;
 }
 
-const LandingPage: React.FC<LandingPageProps> = ({ onStart }) => {
+const LandingPage: React.FC<LandingPageProps> = ({ onStart, onViewDemo }) => {
   return (
     <div className="min-h-screen bg-gradient-to-br from-green-50 to-emerald-100 flex flex-col font-sans">
       {/* Navigation */}
@@ -15,7 +16,11 @@ const LandingPage: React.FC<LandingPageProps> = ({ onStart }) => {
           </div>
           <span className="text-2xl font-bold text-gray-900 tracking-tight">FarmTrust AI</span>
         </div>
-        <button className="text-gray-600 font-medium hover:text-brand-700 transition-colors">
+        <button
+          type="button"
+          onClick={onStart}
+          className="text-gray-600 font-medium hover:text-brand-700 transition-colors"
+        >
           Login
         </button>
       </nav>
@@ -56,7 +61,11 @@ const LandingPage: React.FC<LandingPageProps> = ({ onStart }) => {
               <span>Get Started Now</span>
               <ArrowRight className="h-5 w-5 group-hover:translate-x-1 transition-transform" />
             </button>
-            <button className="px-8 py-4 bg-white text-gray-700 text-lg font-bold rounded-2xl shadow-sm border border-gray-200 hover:bg-gray-50 hover:border-gray-300 transition-all">
+            <button
+              type="button"
+              onClick={onViewDemo || onStart}
+              className="px-8 py-4 bg-white text-gray-700 text-lg font-bold rounded-2xl shadow-sm border border-gray-200 hover:bg-gray-50 hover:border-gray-300 transition-all"
+            >
               View Demo
             </button>
           </div>
@@ -65,7 +74,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ onStart }) => {
         {/* Feature Grid */}
         <div className="mt-20 grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto z-10 w-full">
           {[
-            { icon: ShieldCheck, title: "Instant Diagnosis", desc: "Upload a phot and get results in seconds using our advanced AI." },
+            { icon: ShieldCheck, title: "Instant Diagnosis", desc: "Upload a photo and get results in seconds using our advanced AI." },
             { icon: Activity, title: "Smart Treatments", desc: "Get verified chemical and organic treatment plans tailored to your crop disease." },
             { icon: Users, title: "Community Intel", desc: "See real time disease outbreaks in your area and stay ahead of the spread." }
           ].map((feature, idx) => (

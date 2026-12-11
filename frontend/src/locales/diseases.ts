@@ -42,7 +42,7 @@ export const DISEASE_NAMES: Record<string, DiseaseTranslation> = {
     bn: 'টমেটোর সেপ্টোরিয়া পাতা দাগ',
     scientific: 'Septoria lycopersici',
   },
-  'Tomato___Spider_mites_Two-spotted_spider_mite': {
+  'Tomato___Spider_mites Two-spotted_spider_mite': {
     en: 'Tomato Spider Mites',
     hi: 'टमाटर में मकड़ी के कीट',
     bn: 'টমেটোতে মাকড়সা মাইট',
@@ -108,7 +108,7 @@ export const DISEASE_NAMES: Record<string, DiseaseTranslation> = {
   },
 
   // CORN DISEASES (4 classes)
-  'Corn_(maize)___Cercospora_leaf_spot_Gray_leaf_spot': {
+  'Corn_(maize)___Cercospora_leaf_spot Gray_leaf_spot': {
     en: 'Corn Cercospora Leaf Spot',
     hi: 'मकई का सर्कोस्पोरा पत्ती धब्बा',
     bn: 'ভুট্টার সার্কোস্পোরা পাতা দাগ',
@@ -252,6 +252,12 @@ export const DISEASE_NAMES: Record<string, DiseaseTranslation> = {
     bn: 'সুস্থ রাস্পবেরি',
     scientific: 'No disease detected',
   },
+  'Orange___Haunglongbing_(Citrus_greening)': {
+    en: 'Citrus Greening (HLB)',
+    hi: 'संतरे का सिट्रस ग्रीनिंग रोग',
+    bn: 'কমলার সিট্রাস গ্রিনিং রোগ',
+    scientific: 'Candidatus Liberibacter',
+  },
 
   // RICE DISEASES
   'Rice___Leaf_Blast': {
@@ -308,13 +314,29 @@ export const DISEASE_NAMES: Record<string, DiseaseTranslation> = {
   },
 };
 
+const normalizeLookupKey = (key: string): string =>
+  key.toLowerCase().replace(/___/g, '_').replace(/[\s,()-]+/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '');
+
+const NORMALIZED_DISEASE_MAP: Record<string, DiseaseTranslation> = Object.entries(DISEASE_NAMES).reduce(
+  (acc, [k, val]) => {
+    acc[normalizeLookupKey(k)] = val;
+    acc[normalizeLookupKey(val.en)] = val;
+    return acc;
+  },
+  {} as Record<string, DiseaseTranslation>
+);
+
 export const getDiseaseName = (
   diseaseKey: string,
   language: 'en' | 'hi' | 'bn'
 ): string => {
-  return DISEASE_NAMES[diseaseKey]?.[language] || diseaseKey.replace(/___/g, ' ').replace(/_/g, ' ');
+  const direct = DISEASE_NAMES[diseaseKey];
+  if (direct) return direct[language];
+  const normalized = NORMALIZED_DISEASE_MAP[normalizeLookupKey(diseaseKey)];
+  if (normalized) return normalized[language];
+  return diseaseKey.replace(/___/g, ' ').replace(/_/g, ' ');
 };
 
 export const getDiseaseInfo = (diseaseKey: string): DiseaseTranslation | null => {
-  return DISEASE_NAMES[diseaseKey] || null;
+  return DISEASE_NAMES[diseaseKey] || NORMALIZED_DISEASE_MAP[normalizeLookupKey(diseaseKey)] || null;
 };

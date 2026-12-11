@@ -1,18 +1,10 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import type { FarmPlot, ScanResult, WeatherData } from '../services/api';
 
 interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
-}
-
-interface ScanResult {
-  disease: string;
-  raw_disease: string;
-  confidence: string;
-  localized_treatments: Record<string, any>;
-  community_alert: string;
-  location: { lat: number; lon: number };
 }
 
 interface AppState {
@@ -20,30 +12,34 @@ interface AppState {
   farmName: string;
   location: { lat: number; lon: number } | null;
   address: string;
-  weather: any | null;
+  weather: WeatherData | null;
   file: File | null;
   preview: string | null;
   scanResult: ScanResult | null;
   loading: boolean;
-  mapData: any[];
+  mapData: FarmPlot[];
   chatHistory: ChatMessage[];
   persistChatHistory: boolean;
   completedSteps: number[]; // Store indices instead of strings
+  isChatOpen: boolean;
+  pendingChatMessage: string | null;
   
   setStarted: (started: boolean) => void;
   setFarmName: (name: string) => void;
   setLocation: (loc: { lat: number; lon: number } | null) => void;
   setAddress: (addr: string) => void;
-  setWeather: (weather: any | null) => void;
+  setWeather: (weather: WeatherData | null) => void;
   setFile: (file: File | null) => void;
   setPreview: (url: string | null) => void;
   setScanResult: (result: ScanResult | null) => void;
   setLoading: (loading: boolean) => void;
-  setMapData: (data: any[]) => void;
+  setMapData: (data: FarmPlot[]) => void;
   addChatMessage: (msg: ChatMessage) => void;
   clearChat: () => void;
   setPersistChatHistory: (persist: boolean) => void;
   toggleStep: (index: number) => void;
+  setIsChatOpen: (open: boolean) => void;
+  setPendingChatMessage: (msg: string | null) => void;
 }
 
 export const useStore = create<AppState>()(
@@ -62,6 +58,8 @@ export const useStore = create<AppState>()(
       chatHistory: [],
       persistChatHistory: false,
       completedSteps: [],
+      isChatOpen: false,
+      pendingChatMessage: null,
 
       setStarted: (started) => set({ started }),
       setFarmName: (farmName) => set({ farmName }),
@@ -83,6 +81,8 @@ export const useStore = create<AppState>()(
           ? state.completedSteps.filter(i => i !== index)
           : [...state.completedSteps, index]
       })),
+      setIsChatOpen: (isChatOpen) => set({ isChatOpen }),
+      setPendingChatMessage: (pendingChatMessage) => set({ pendingChatMessage }),
     }),
     {
       name: 'farmtrust-storage',
@@ -91,7 +91,6 @@ export const useStore = create<AppState>()(
         farmName: state.farmName,
         location: state.location,
         address: state.address,
-        weather: state.weather,
         persistChatHistory: state.persistChatHistory,
         chatHistory: state.persistChatHistory ? state.chatHistory : [],
         completedSteps: state.completedSteps

@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useStore } from '../store/useStore';
 import { compressImage } from '../utils/imageOptimizer';
 import { FarmService } from '../services/api';
-import { useToast } from './ToastProvider';
+import { useToast } from '../hooks/useToast';
 
 const DiagnosisTool: React.FC = () => {
   const { 
@@ -79,7 +79,7 @@ const DiagnosisTool: React.FC = () => {
       );
 
       // Wait for both animation and API
-      const [_, result] = await Promise.all([progressPromise, apiPromise]);
+      const [, result] = await Promise.all([progressPromise, apiPromise]);
       
       setScanResult(result);
       
