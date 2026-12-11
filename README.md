@@ -1,60 +1,77 @@
 # FarmTrust AI - Smart Agricultural Assistant
 
-FarmTrust AI is a comprehensive solution for smart agriculture, providing disease detection, treatment recommendations, community intelligence, and an AI-powered chatbot to assist farmers.
+FarmTrust AI is an end-to-end smart agriculture platform combining crop disease computer vision, explainable AI (Grad-CAM), localized agronomic prescriptions, geospatial outbreak surveillance, weather-driven risk advisory, and a multilingual AI assistant.
 
 ## Core Features
 
-- **Disease Detection:** Uses an EfficientNet-based deep learning model to identify crop diseases from images.
-- **Smart Treatments:** Combines a local knowledge base with LLM (Llama 3 via Ollama) to provide detailed treatment plans.
-- **Community Intelligence:** Real-time monitoring of disease outbreaks in nearby areas with "Community Alerts".
-- **Weather Insights:** Real-time weather forecasting and disease risk assessment based on humidity and rain probability.
-- **AI Chatbot:** An interactive assistant for agricultural queries, capable of offline fallback.
-- **Interactive Map:** Visualizes disease reports geographically to track spread.
-- **Analytics Dashboard:** Provides statistics on detected diseases and model performance.
+- **Disease Detection & Explainable AI:** EfficientNet-B3 classifier trained across 38 crop-disease classes with Top-3 differential diagnoses, uncertainty gating, and real-time Grad-CAM saliency heatmaps (`model_compat.py` pure-PyTorch fallback included if `torchvision` C++ ops are unavailable).
+- **Smart Treatments & Dosage Calculator:** Integrates [new_treatment.json](new_treatment.json) and the 38-class [agronomy_kb.py](agronomy_kb.py) knowledge base (with optional Ollama Cloud LLM enrichment) to provide 16L knapsack tank-mix dosages, Indian retail trade names, organic/chemical cost comparisons, and Pre-Harvest/Re-Entry Intervals (PHI/REI).
+- **Multilingual & Voice-Enabled:** Full UI, disease names, treatment slips, browser Text-to-Speech readout, and Speech-to-Text chat input in **English**, **Hindi (`हिन्दी`)**, and **Bengali (`বাংলা`)**.
+- **Interactive Outbreak Map:** Geospatial farm surveillance with cadastral parcel polygons, wind-driven spore dispersion cones, SQLite `ScanResult` + `FarmReport` integration, and a 7-day outbreak replay timeline (`agro_simulator.py`).
+- **Live Weather Insights:** Real-time weather and fungal/bacterial disease risk alerts powered by Open-Meteo.
+- **AI Agronomist Chat:** Streaming assistant (`/chat`) with context-aware agronomic guidance and full offline knowledge-base fallback.
+- **Analytics Dashboard:** Live crop scan distribution, top detected conditions, and model telemetry (`StatsWidget.tsx` + `/stats`).
 
 ## Tech Stack
 
 ### Backend
-- **Framework:** FastAPI (Python)
-- **Database:** SQLite with SQLAlchemy ORM
-- **AI/ML:** PyTorch (EfficientNet), Torchvision
-- **LLM Integration:** LangChain, Ollama
+- **Framework:** FastAPI (Python 3.10+)
+- **Database:** SQLite with SQLAlchemy ORM (`ScanResult`, `FarmReport`)
+- **AI / ML:** PyTorch (EfficientNet-B3 + Grad-CAM), Pillow, NumPy
+- **LLM Integration:** LangChain (`langchain-ollama`)
+- **Server:** Uvicorn
 
 ### Frontend
-- **Framework:** React 19 (Vite, TypeScript)
-- **UI Libraries:** Material UI (MUI), Tailwind CSS, Framer Motion
-- **Maps:** Leaflet, React-Leaflet
-- **Charts:** Recharts
-- **State Management:** Zustand
+- **Framework:** React 19 (Vite 7, TypeScript)
+- **UI & Styling:** Tailwind CSS v4, Framer Motion, Lucide Icons
+- **Maps & Charts:** Leaflet / React-Leaflet, Recharts
+- **State & i18n:** Zustand, i18next / react-i18next
 
 ## Getting Started
 
 ### Prerequisites
 - Python 3.10+
-- Node.js & npm
-- Ollama (for LLM features)
+- Node.js 18+ & npm
+- Optional: Ollama API credentials for live LLM enrichment (works offline via `agronomy_kb.py` without an API key)
 
-### Installation
+### Quick Start (Windows)
+1. Set up `.env` from `.env.example` (and `frontend/.env` from `frontend/.env.example`).
+2. Install Python and Node dependencies (see manual setup below), seed the database, and run:
+   ```bat
+   start_all.bat
+   ```
+   - Backend: `http://127.0.0.1:8000`
+   - Frontend: `http://localhost:5173`
+
+### Manual Setup
 
 1. **Clone the repository:**
    ```bash
-   git clone https://github.com/your-username/farmtrust.git
-   cd farmtrust
+   git clone https://github.com/rahul2006malik/FarmTrust.git
+   cd FarmTrust
    ```
 
 2. **Backend Setup:**
-   - Create a virtual environment: `python -m venv venv`
-   - Activate it: `venv\Scripts\activate` (Windows) or `source venv/bin/activate` (Linux/Mac)
-   - Install dependencies: `pip install -r requirements.txt`
-   - Copy `.env.example` to `.env` and fill in your details.
-   - Seed the database: `python seed_db.py`
-   - Run the server: `python backend.py`
+   ```bash
+   python -m venv venv
+   # Windows: venv\Scripts\activate  |  Linux/Mac: source venv/bin/activate
+   pip install -r requirements.txt
+   cp .env.example .env
+   python seed_db.py
+   uvicorn backend:app --host 127.0.0.1 --port 8000 --reload
+   ```
 
 3. **Frontend Setup:**
-   - Navigate to the frontend: `cd frontend`
-   - Install dependencies: `npm install`
-   - Copy `.env.example` to `.env` and set `VITE_API_URL`.
-   - Run the development server: `npm run dev`
+   ```bash
+   cd frontend
+   npm install
+   cp .env.example .env
+   npm run dev
+   ```
+
+4. **Verification:**
+   - Backend smoke check: `python diagnose_system.py` (with backend running)
+   - Frontend typecheck, build & lint: `cd frontend && npm run build && npm run lint`
 
 ## License
 [MIT License](LICENSE)

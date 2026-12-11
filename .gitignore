@@ -28,6 +28,14 @@ frontend/.env
 .backup/
 .final_v1/
 .final_v2/
+.agents/
+sample_images/
+temp_dataset_download/
+*.docx
+build_full_document.py
+build_presentation_docx.py
+create_word_doc.py
+generate_docx.py
 # outputs/*.pth (Keeping the model file for the full project upload)
 # Keep the class mapping but maybe ignore the model if it's too big (it's 45MB, so it's okay, but usually models are stored elsewhere)
 # If you want to include the model, comment the line above.

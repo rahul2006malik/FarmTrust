@@ -1,97 +1,57 @@
 # FarmTrust AI - Technical Documentation
 
 ## 1. Overview
-FarmTrust AI is an end-to-end smart agricultural platform designed to empower farmers with AI-driven insights. It integrates Computer Vision for disease detection, Large Language Models (LLMs) for treatment planning, and Geospatial analysis for community outbreak monitoring.
+FarmTrust AI is an end-to-end smart agricultural platform combining Computer Vision (EfficientNet-B3), Explainable AI (Grad-CAM), structured agronomic knowledge + optional LLM enrichment, and geospatial outbreak intelligence.
 
 ---
 
 ## 2. System Architecture
 
 ### 2.1 High-Level Flow
-1.  **Input:** User uploads an image of a crop via the React Frontend.
-2.  **Processing:** The FastAPI backend receives the image and runs it through a pre-trained EfficientNet-B3 model.
-3.  **Diagnosis:** The system identifies the disease and retrieves a "ground-truth" treatment from a local JSON knowledge base.
-4.  **Enrichment:** If configured, the system uses LangChain + Ollama to generate a detailed, context-aware treatment plan.
-5.  **Persistence:** Results are stored in a SQLite database for analytics and the live community map.
-6.  **Output:** The user receives a comprehensive report with risk levels, treatments, and local spread data.
+1. **Input:** User uploads a crop leaf photo via the React frontend (`DiagnosisTool.tsx`, compressed client-side by `imageOptimizer.ts`).
+2. **Inference & Explainability:** FastAPI (`backend.py`) runs EfficientNet-B3 (`FarmTrustModel`), returning Top-1 prediction, Top-3 differential candidates, confidence gating (`>= 0.45`), and a base64 Grad-CAM saliency overlay.
+3. **Agronomic Prescription:** Combines `new_treatment.json` and `agronomy_kb.py` (covering all 38 PlantVillage classes in EN/HI/BN plus 16L knapsack dosage, Indian brands, PHI/REI, and cost estimates), optionally enriched via `ChatOllama`.
+4. **Persistence:** Predictions are saved to SQLite (`farmtrust.db`) in `scan_results` and surfaced alongside `farm_reports` and simulated regional clusters.
+5. **Visualization & Chat:** Users inspect results (`ResultsPanel.tsx`), explore the geospatial surveillance map (`MapWidget.tsx`), review analytics (`StatsWidget.tsx`), and chat with the AI agronomist (`ChatWidget.tsx`).
 
 ---
 
 ## 3. Backend (FastAPI)
 
-### 3.1 AI Model (EfficientNet-B3)
-- **Framework:** PyTorch
-- **Architecture:** `FarmTrustModel` class wraps `efficientnet_b3`. It uses custom fully connected layers:
-    - Dropout (0.3) -> Linear(512) -> ReLU -> BatchNorm
-    - Dropout (0.4) -> Linear(256) -> ReLU -> BatchNorm
-    - Final Linear layer for class prediction.
-- **Inference Pipeline:** 
-    - Resize to 224x224 (configurable).
-    - Normalize using ImageNet standards.
-    - Softmax for confidence scoring.
+### 3.1 Core Modules
+- `backend.py`: FastAPI application, lifespan loader, Grad-CAM generator, and REST/streaming endpoints.
+- `model_compat.py`: Pure-PyTorch EfficientNet-B3 + PIL/Tensor preprocessing fallback used automatically if `torchvision` native C++ ops are unavailable on the host.
+- `agronomy_kb.py`: Structured 38-class agronomic database, multilingual chat fallback engine, and knapsack dosage/brand calculator.
+- `agro_simulator.py`: Deterministic regional farm cluster, cadastral polygon, wind vector, and 7-day contagion simulator.
+- `database.py` & `seed_db.py`: SQLAlchemy models (`ScanResult`, `FarmReport`) and synthetic demo seeder.
 
-### 3.2 Database Schema (SQLAlchemy)
-- **ScanResult:**
-    - `filename`: Reference to the processed image.
-    - `disease_detected`: Predicted class.
-    - `confidence`: AI certainty score.
-    - `risk_level`: Derived severity.
-    - `location_lat/lon`: Geospatial coordinates of the scan.
-- **FarmReport:**
-    - Aggregated data for the "Live Map" feature, tracking regional outbreaks.
-
-### 3.3 LLM Integration
-- **Engine:** Ollama (defaulting to Llama 3).
-- **Tooling:** LangChain (ChatOllama).
-- **Purpose:** Enhances local treatment data with weather-specific or crop-specific advice.
+### 3.2 API Endpoints
+- `GET /health` — Database, model load status, device, class count, and Ollama configuration status.
+- `POST /predict` — Leaf image classification, Top-3 differentials, Grad-CAM heatmap, dosage guide, EN/HI/BN treatments, and nearby community alerts.
+- `GET /treatment` — On-demand localized treatment plan lookup (`disease`, `lang`).
+- `GET /weather` — Real-time weather and humidity/rain disease risk advisory via Open-Meteo.
+- `GET /map-data` — Combined `ScanResult`, `FarmReport`, and simulated regional farm clusters (supports optional `lat`, `lon`, and bounding-box filters `north`, `south`, `east`, `west`).
+- `GET /map-stats` — Regional outbreak summary and wind-vector metadata.
+- `GET /stats` — Scan totals, crop category counts, top detected diseases, average confidence, and model telemetry.
+- `POST /chat` — Server-sent streaming agricultural Q&A (`ChatOllama` with `agronomy_kb.generate_expert_chat_response` fallback).
 
 ---
 
-## 4. Frontend (React + TypeScript)
+## 4. Frontend (React 19 + TypeScript + Vite)
 
-### 4.1 UI Component Library
-- **MUI (Material UI):** Core UI components (Buttons, Cards, Modals).
-- **Tailwind CSS:** Utility-first styling for custom layouts.
-- **Framer Motion:** Smooth transitions and micro-interactions.
-
-### 4.2 Key Modules
-- **DiagnosisTool.tsx:** Handles image uploads, camera access, and displays AI results.
-- **MapWidget.tsx:** Uses `react-leaflet` to display `FarmReport` data points globally.
-- **ChatWidget.tsx:** An interactive interface for agricultural queries.
-- **StatsWidget.tsx:** Visualizes data trends using `recharts`.
-
-### 4.3 State Management
-- **Zustand:** Used for managing global state like user preferences, current diagnosis results, and UI themes.
+### 4.1 Key Components & State
+- `App.tsx`: Root dashboard shell, geolocation detection, and tab routing (`home`, `diagnose`, `map`, `stats`).
+- `LandingPage.tsx`: Entry hero page with demo/start actions.
+- `Home.tsx`: Live weather metrics, forecast advisory, and recent regional alerts.
+- `DiagnosisTool.tsx` & `ResultsPanel.tsx`: Image upload, scanning state, Grad-CAM toggle, Top-3 differential bars, knapsack dosage calculator, checklist, voice TTS readout, and TXT/DOC/JSON/PDF export.
+- `MapWidget.tsx`: Multi-basemap Leaflet map with crop/status/threat filters, spore dispersion cones, halos, live alert ticker, and 7-day outbreak playback.
+- `StatsWidget.tsx`: Recharts analytics dashboard wired to `/stats`.
+- `ChatWidget.tsx` & `hooks/useVoice.ts`: Streaming markdown chat assistant with Web Speech API voice input.
+- `store/useStore.ts`: Zustand store with selective `localStorage` persistence.
 
 ---
 
-## 5. Data & Configuration
-
-### 5.1 Knowledge Base
-- `new_treatment.json`: A structured database containing:
-    - Disease names.
-    - Organic/Chemical treatment options.
-    - Prevention steps.
-    - Severity indicators.
-
-### 5.2 Environment Variables (.env)
-- `MODEL_PATH`: Location of `.pth` weights.
-- `OLLAMA_CLOUD_URL`: API endpoint for the LLM.
-- `VITE_API_URL`: Backend connection string for the frontend.
-
----
-
-## 6. Development & Deployment
-
-### 6.1 Training Pipeline
-- `train_model_ultimate.py`: Contains logic for training the EfficientNet model on custom datasets. Includes data augmentation and validation loops.
-
-### 6.2 Seeding
-- `seed_db.py`: Initializes the SQLite database with realistic mock data for testing the map and dashboard.
-
----
-
-## 7. Future Roadmap
-- Offline-first mobile application version.
-- Integration with IoT soil sensors.
-- Multi-spectral image analysis for early-stage disease detection (before visible symptoms).
+## 5. Dataset & Training Assets
+- `train_model_ultimate.py`: EfficientNet training pipeline.
+- `generate_dataset_visualizations.py`: Generates dataset charts in `outputs/` (`augmentation_pipeline.png`, `class_distribution_38.png`, `dataset_overview_charts.png`).
+- `download_samples.py`: Downloads PlantVillage test samples into `sample_images/` (gitignored).
